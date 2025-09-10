@@ -1,41 +1,16 @@
-import { withAuth } from 'next-auth/middleware';
-import { NextResponse } from 'next/server';
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
 
-export default withAuth(
-  function middleware(req) {
-    const token = req.nextauth.token;
-    const { pathname } = req.nextUrl;
+export function middleware(req: NextRequest) {
+  const token = req.cookies.get("next-auth.session-token") || req.cookies.get("__Secure-next-auth.session-token");
 
-    // Redirect to login if not authenticated
-    if (!token) {
-      return NextResponse.redirect(new URL('/auth/login', req.url));
-    }
-
-    // Role-based access control
-    if (pathname.startsWith('/admin') && token.role !== 'admin') {
-      return NextResponse.redirect(new URL('/dashboard', req.url));
-    }
-
-    if (pathname.startsWith('/moderate') && !['moderator', 'admin', 'reviewer'].includes(token.role)) {
-      return NextResponse.redirect(new URL('/dashboard', req.url));
-    }
-
-    return NextResponse.next();
-  },
-  {
-    callbacks: {
-      authorized: ({ token }) => !!token,
-    },
+  if (!token && req.nextUrl.pathname.startsWith("/dashboard")) {
+    return NextResponse.redirect(new URL("/login", req.url));
   }
-);
+
+  return NextResponse.next();
+}
 
 export const config = {
-  matcher: [
-    '/dashboard/:path*',
-    '/queue/:path*',
-    '/submit/:path*',
-    '/profile/:path*',
-    '/admin/:path*',
-    '/moderate/:path*',
-  ],
+  matcher: ["/dashboard/:path*", "/moderation/:path*"],
 };
